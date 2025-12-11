@@ -10,7 +10,7 @@ import argparse
 import json
 import sys
 from copy import deepcopy
-
+import debugpy
 from flow.utils.rllib import FlowParamsEncoder
 from flow.utils.registry import make_create_env
 
@@ -49,7 +49,7 @@ def parse_args(args):
         '--rollout_size', type=int, default=1000,
         help='How many steps are in a training batch.')
     parser.add_argument(
-        '--checkpoint_path', type=str, default=None,
+        '--checkpoint_path', type=str, default=None,#'/home/tk/ray_results/CoTV_1x1grid/PPO_CoTV-v1_00c4575c_2025-04-21_13-32-23g9ao7l10/checkpoint_150/checkpoint-150'
         help='Directory with checkpoint to restore training from.')
 
     return parser.parse_known_args(args)[0]
@@ -86,10 +86,11 @@ def setup_exps_rllib(flow_params,
     """
     from ray import tune
     from ray.tune.registry import register_env
-    try:
-        from ray.rllib.agents.agent import get_agent_class
-    except ImportError:
-        from ray.rllib.agents.registry import get_agent_class
+    # try:
+    #     from ray.rllib.agents.agent import get_agent_class
+    # except ImportError:
+    #     from ray.rllib.agents.registry import get_agent_class
+    from ray.rllib.agents.registry import get_agent_class
 
     horizon = flow_params['env'].horizon
 
@@ -111,7 +112,7 @@ def setup_exps_rllib(flow_params,
     config["timesteps_per_iteration"] = horizon * n_rollouts
     config['no_done_at_end'] = True
     config['log_level'] = "ERROR"
-    # save the flow params for replay, params.json file
+    # save the flow params for replay, params.json file DEBUG/ERROR
     flow_json = json.dumps(
         flow_params, cls=FlowParamsEncoder, sort_keys=True, indent=4)
     config['env_config']['flow_params'] = flow_json
@@ -138,7 +139,8 @@ def train_rllib(submodule, flags):
     """Train policies using the PPO algorithm in RLlib."""
     import ray
     from ray.tune import run_experiments
-
+    # debugpy.listen(("localhost", 6789))
+    # debugpy.wait_for_client()  # blocks execution until client is attached
     flow_params = submodule.flow_params
     n_cpus = submodule.N_CPUS
     n_rollouts = submodule.N_ROLLOUTS
@@ -149,8 +151,8 @@ def train_rllib(submodule, flags):
     alg_run, gym_name, config = setup_exps_rllib(
         flow_params, n_cpus, n_rollouts,
         policy_graphs, policy_mapping_fn, policies_to_train)
-
     ray.init(num_cpus=n_cpus + 1)  # , object_store_memory=200 * 1024 * 1024
+    # ray.init(num_cpus=n_cpus + 1,runtime_env={"env_vars": {"RAY_DEBUG": "legacy"}})
     exp_config = {
         "run": alg_run,
         "env": gym_name,
@@ -159,6 +161,7 @@ def train_rllib(submodule, flags):
         },
         "checkpoint_freq": 5,
         "checkpoint_at_end": True,
+        "local_dir": "/home/tk/ray_results/metadata/",
         "max_failures": 999,
         "stop": {
             "training_iteration": flags.num_steps,

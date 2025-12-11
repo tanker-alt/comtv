@@ -13,6 +13,7 @@ parser : ArgumentParser
 """
 
 import argparse
+import debugpy
 import gym
 import numpy as np
 import os
@@ -31,7 +32,8 @@ from flow.utils.registry import make_create_env
 from flow.utils.rllib import get_flow_params
 from flow.utils.rllib import get_rllib_config
 from flow.utils.rllib import get_rllib_pkl
-
+from ray.tune.registry import register_trainable
+from flow.envs.multiagent.my_ddpg_trainer import MyDDPGTrainer
 
 EXAMPLE_USAGE = """
 example usage:
@@ -50,6 +52,7 @@ def visualizer_rllib(args):
     more detailed information on what information can be fed to this
     visualizer), and renders the experiment associated with it.
     """
+
     result_dir = args.result_dir if args.result_dir[-1] != '/' \
         else args.result_dir[:-1]
 
@@ -88,10 +91,18 @@ def visualizer_rllib(args):
                   + 'differs from the one stored in params.json '
                   + '\'{}\''.format(config_run))
             sys.exit(1)
+
+    from ray.tune.registry import get_trainable_cls
+
     if args.run:
-        agent_cls = get_agent_class(args.run)
+        agent_cls = get_trainable_cls(args.run)
     elif config_run:
-        agent_cls = get_agent_class(config_run)
+        agent_cls = get_trainable_cls(config_run)
+
+    # if args.run:
+    #     agent_cls = get_agent_class(args.run)
+    # elif config_run:
+    #     agent_cls = get_agent_class(config_run)
     else:
         print('visualizer_rllib.py: error: could not find flow parameter '
               '\'run\' in params.json, '
@@ -383,6 +394,9 @@ def create_parser():
 
 
 if __name__ == '__main__':
+    register_trainable("MY_DDPG", MyDDPGTrainer)
+    debugpy.listen(("localhost", 6789))
+    debugpy.wait_for_client()
     parser = create_parser()
     args = parser.parse_args()
     ray.init(num_cpus=1)

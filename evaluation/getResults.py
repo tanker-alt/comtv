@@ -212,7 +212,7 @@ def parse_args(args):
 
     # optional
     parser.add_argument(
-        '--output_dir', type=str, default="../output/",
+        '--output_dir', type=str, default="/home/tk/CoTV/output/",
         help='The directory of output files contains multiple scenarios.')
 
     parser.add_argument(

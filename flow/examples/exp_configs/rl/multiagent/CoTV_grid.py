@@ -123,7 +123,7 @@ flow_params = dict(
             "max_decel": MAX_DECEL,
             "safety_device": True,  # 'True' needs emission path to save output file
             "cav_penetration_rate": 1,  # used for mixed-autonomy
-            "total_veh": 70,  # 240 for 1x6 grid, 70 for 1x1 grid
+            "total_veh":240,  # 240 for 1x6 grid, 70 for 1x1 grid
         },
     ),
 

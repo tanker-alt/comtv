@@ -402,10 +402,12 @@ class Env(gym.Env, metaclass=ABCMeta):
         done = (self.time_counter >= self.env_params.sims_per_step *
                 (self.env_params.warmup_steps + self.env_params.horizon)
                 or crash)
-
+        print(states)
         # compute the info for each agent
         infos = {}
-
+        # infos = {key: {} for key in states.keys()}
+        # for key in infos.keys():
+        #     infos[key]["z"] = z_dict.get(key, None)
         # compute the reward
         if self.env_params.clip_actions:
             rl_clipped = self.clip_actions(rl_actions)

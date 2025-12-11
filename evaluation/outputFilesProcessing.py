@@ -134,7 +134,8 @@ def parse_args(args):
         epilog="python outputFilesProcessing.py")
 
     parser.add_argument(
-        '--output_dir', type=str, default="../flow/examples/output/",
+        # '--output_dir', type=str, default="../flow/examples/output/",
+        '--output_dir', type=str, default="/home/tk/CoTV/output/",
         help='The directory of output files, default="../flow/examples/output/".')
 
     parser.add_argument(

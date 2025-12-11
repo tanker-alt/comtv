@@ -1,6 +1,7 @@
 """Environment for training multi-agent experiments."""
 
 from copy import deepcopy
+from collections import deque
 import numpy as np
 import random
 import traceback
@@ -13,10 +14,29 @@ from ray.rllib.env import MultiAgentEnv
 
 from flow.envs.base import Env
 from flow.utils.exceptions import FatalFlowError
-
+from flow.utils.storage_vae import RolloutStorageVAE
+from collections import deque
 
 class MultiEnv(MultiAgentEnv, Env):
     """Multi-agent version of base env. See parent class for info."""
+    def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.transition_log = []  # 新增：用于保存所有 transition
+            self.save_count = 0
+            self.tl_history = {}  # 新增：记录每个traffic light最近4步的观测和动作
+
+            # ==== 新增 VAE 轨迹缓冲区 ====
+            self.vae_storage = RolloutStorageVAE(
+                num_processes=1,  # 单环境或并行环境数
+                max_trajectory_len=12960,  # 轨迹最大长度（可根据 horizon 设置）12960
+                zero_pad=True,
+                max_num_rollouts=1000,  # 缓冲区最大轨迹数
+                state_dim=27,           # 状态维度，按你的 traffic light 状态实际设置
+                action_dim=1,           # 动作维度
+                vae_buffer_add_thresh=1.0,  # 每次都存
+                task_dim=None           # 如果有任务信息可填，否则 None
+            )
+        
 
     def step(self, rl_actions):
         """Advance the environment by one step.
@@ -121,6 +141,60 @@ class MultiEnv(MultiAgentEnv, Env):
             reward = self.compute_reward(clipped_actions, fail=crash)
         else:
             reward = self.compute_reward(rl_actions, fail=crash)
+# ------------------------------保存到tl_history，vae缓冲区的代码------------------------------
+        # # 记录traffic light智能体的最近1步观测和动作（合成一个batch插入VAE）
+        # tl_preobs_list,tl_obs_list, tl_act_list, tl_reward_list =[], [], [], []
+        # done_list = []
+        # for agent_id in states.keys():
+        #     if 'center' in agent_id:  # traffic light智能体
+        #         obs = states[agent_id]
+        #         act = rl_actions.get(agent_id, None)
+        #         reward_value = reward.get(agent_id, None)
+        #         done_flag = done.get(agent_id, False)
+        #         if agent_id not in self.tl_history:
+        #             self.tl_history[agent_id] = []
+        #         if act is not None and reward_value is not None:
+        #             self.tl_history[agent_id].append({
+        #                 "obs": np.array(obs).flatten(),
+        #                 "act": np.array(act).flatten(),
+        #                 "reward": float(reward_value)
+        #             })
+        #             # 收集到 batch 列表
+        #             tl_obs_list.append(np.array(obs).flatten())
+        #             tl_act_list.append(np.array(act).flatten())
+        #             tl_reward_list.append([float(reward_value)])
+        #             if len(self.tl_history[agent_id]) >= 2:
+        #                 tl_preobs_list.append(np.array(self.tl_history[agent_id][-2]["obs"]).flatten())
+        #             done_list.append(float(done_flag))
+
+        # # 一次性插入到 VAE 轨迹缓冲区
+        # if len(tl_obs_list) > 0:
+        #     prev_state = np.array(tl_preobs_list)  # shape: [num_tl, obs_dim]
+        #     actions = np.array(tl_act_list)     # shape: [num_tl, act_dim]
+        #     next_state = np.array(tl_obs_list) 
+        #     rewards = np.array(tl_reward_list, dtype=np.float32)  # shape: [num_tl, 1]
+        #     done_arr = np.array(done_list, dtype=np.float32)      # shape: [num_tl]
+        #     task = None
+        #     self.vae_storage.insert(
+        #         prev_state=prev_state,
+        #         actions=actions,
+        #         next_state=next_state,
+        #         rewards=rewards,
+        #         done=done_arr,
+        #         task=task
+        #     )
+        
+# ------------------------------保存transition_log的代码------------------------------
+        for agent_id in states.keys():
+            if 'center' in agent_id:
+                transition = {
+                    "agent_id": agent_id,
+                    "state": states[agent_id],
+                    "action": rl_actions.get(agent_id, None),
+                    "reward": reward.get(agent_id, None),
+                    # 你可以根据需要添加更多字段
+                }
+                self.transition_log.append(transition)
 
         for rl_id in self.k.vehicle.get_arrived_rl_ids(self.env_params.sims_per_step):
             done[rl_id] = True
@@ -129,6 +203,8 @@ class MultiEnv(MultiAgentEnv, Env):
                 states[rl_id] = np.zeros(self.observation_space_av.shape[0])
             else:
                 states[rl_id] = np.zeros(self.observation_space.shape[0])
+
+
 
         return states, reward, done, infos
 
@@ -150,6 +226,16 @@ class MultiEnv(MultiAgentEnv, Env):
         """
         # reset the time counter
         self.time_counter = 0
+
+        import pickle
+        import os
+        # 保存 transition_log，每次新建一个文件
+        os.makedirs("./data", exist_ok=True)
+        filename = f"transitions_{self.save_count}.pkl"
+        filepath = os.path.join("./data", filename) 
+        with open(filepath, "wb") as f:
+            pickle.dump(self.transition_log, f)
+        self.save_count += 1
 
         # Now that we've passed the possibly fake init steps some rl libraries
         # do, we can feel free to actually render things
@@ -301,7 +387,7 @@ class MultiEnv(MultiAgentEnv, Env):
         If no actions are provided at any given step, the rl agents default to
         performing actions specified by sumo.
 
-        Parameters
+        Parameters-
         ----------
         rl_actions : dict of array_like
             dict of list of actions provided by the RL algorithm
@@ -313,3 +399,29 @@ class MultiEnv(MultiAgentEnv, Env):
         # clip according to the action space requirements
         clipped_actions = self.clip_actions(rl_actions)
         self._apply_rl_actions(clipped_actions)
+
+    # def get_tl_tau(self, agent_id):
+    #     """
+    #     获取traffic light智能体最近4步的tau输入（state+action+reward拼接），
+    #     返回长度为4的list，每个元素shape=[state_dim+action_dim+1]
+    #     """
+    #     if agent_id not in self.tl_history or len(self.tl_history[agent_id]) < 4:
+    #         return None  # 历史不足4步
+    #     tau_list = []
+    #     for item in list(self.tl_history[agent_id]):
+    #         tau = np.concatenate([item["obs"], item["act"], [item["reward"]]])
+    #         tau_list.append(tau)
+    #     return tau_list  # [tau1, tau2, tau3, tau4]
+    def get_tl_tau(self, agent_id):
+        """
+        获取traffic light智能体当前这一步的tau输入（state+action+reward拼接），
+        返回 shape=[state_dim+action_dim+1] 的一维数组
+        """
+        if agent_id not in self.tl_history or len(self.tl_history[agent_id]) == 0:
+            return None  # 没有历史
+        item = self.tl_history[agent_id][-1]
+        return {
+            "obs": item["obs"],
+            "act": item["act"],
+            "reward": item["reward"]
+        }

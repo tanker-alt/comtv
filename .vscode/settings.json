@@ -1,0 +1,7 @@
+{
+    "marscode.chatLanguage": "cn",
+    "python.analysis.extraPaths": [
+        "./flow/flow",
+        "./flow/flow/envs/multiagent"
+    ]
+}

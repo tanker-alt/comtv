@@ -54,7 +54,8 @@ def draw_plot(interation_num, avg_reward, tagg):
 
 
 def CoTV_Dublin():
-	TL_scenarios_list = ['Dublin_CoTV/PPO...']  # ray_results 
+	# TL_scenarios_list = ['Dublin_CoTV/PPO...']  # ray_results 
+	TL_scenarios_list = ['interTV_1x1grid/MY_DDPG_interTV-v1_f579067a_2025-11-26_11-21-12y8l8vb8s']  # ray_results 
 	TL_scenarios_legend = ['TL']
 
 	CAV_scenarios_list = ['Dublin_CoTV/PPO...']
@@ -64,7 +65,7 @@ def CoTV_Dublin():
 
 
 def main_CoTV():
-	path = '~/ray_results/'
+	path = '~/ray_results/metadata/'
 	prog = '/progress.csv'
 	TL_scenarios_list, TL_scenarios_legend, CAV_scenarios_list, CAV_scenarios_legend = CoTV_Dublin()
 

@@ -90,7 +90,6 @@ def make_create_env(params, version=0, render=None):
     def create_env(*_):
         sim_params = deepcopy(params['sim'])
         vehicles = deepcopy(params['veh'])
-
         network = network_class(
             name=exp_tag,
             vehicles=vehicles,
@@ -125,6 +124,7 @@ def make_create_env(params, version=0, render=None):
                 "sim_params": sim_params,
                 "network": network,
                 "simulator": params['simulator']
+                # "use_prompt": env_params.additional_params.get("use_prompt", True)#！！！！！
             })
 
         return gym.envs.make(env_name)

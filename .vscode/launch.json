@@ -1,0 +1,40 @@
+{
+    // 使用 IntelliSense 了解相关属性。 
+    // 悬停以查看现有属性的描述。
+    // 欲了解更多信息，请访问: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Python: 远程Attach到Ray Actor",
+            "type": "debugpy",
+            "justMyCode": false,
+            "request": "attach",
+            // "processId": "${command:pickProcess}",
+            "connect": {
+                "host": "localhost",
+                "port": 6789
+            }
+        }
+        // {
+        //     "name": "Python: Debug Console",
+        //     "type": "python",
+        //     "request": "launch",
+        //     "program": "${file}",
+        //     "console": "internalConsole"
+        // }
+        // {
+        //     "name": "Python: train_ddpg",
+        //     "type": "debugpy",
+        //     "justMyCode": false,
+        //     "request": "launch",
+        //     "program": "${workspaceFolder}/flow/examples/train_ddpg.py",
+        //     "console": "integratedTerminal",
+        //     "args": [
+        //         "interTV_grid",
+        //         "--num_steps",
+        //         "150"
+        //     ],
+        //     "cwd": "${workspaceFolder}/flow"
+        // }
+    ]
+}
